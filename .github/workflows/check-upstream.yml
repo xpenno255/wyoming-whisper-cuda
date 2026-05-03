@@ -1,0 +1,68 @@
+name: Check upstream for updates
+
+on:
+  schedule:
+    # Daily at 03:17 UTC — odd minute to avoid the GitHub cron rush
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+  actions: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      needs_rebuild: ${{ steps.compare.outputs.needs_rebuild }}
+
+    steps:
+      - name: Get upstream digest
+        id: upstream
+        run: |
+          DIGEST=$(docker buildx imagetools inspect rhasspy/wyoming-whisper:latest --format '{{json .Manifest}}' | jq -r '.digest')
+          echo "digest=${DIGEST}" >> $GITHUB_OUTPUT
+          echo "Upstream digest: ${DIGEST}"
+
+      - name: Get our last-built upstream digest
+        id: ours
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Read the io.upstream.digest label from our published image
+          OUR_IMAGE="ghcr.io/${{ github.repository }}:latest"
+          # Auth to ghcr for read
+          echo "${GH_TOKEN}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+          # If image doesn't exist yet, trigger a build
+          if ! docker buildx imagetools inspect "${OUR_IMAGE}" >/dev/null 2>&1; then
+            echo "Our image doesn't exist yet — rebuild needed"
+            echo "digest=none" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+
+          LABEL=$(docker buildx imagetools inspect "${OUR_IMAGE}" --format '{{json .Image}}' | jq -r '.config.Labels["io.upstream.digest"] // "unknown"')
+          echo "digest=${LABEL}" >> $GITHUB_OUTPUT
+          echo "Our last upstream digest: ${LABEL}"
+
+      - name: Compare digests
+        id: compare
+        run: |
+          if [ "${{ steps.upstream.outputs.digest }}" = "${{ steps.ours.outputs.digest }}" ]; then
+            echo "Up to date — no rebuild needed"
+            echo "needs_rebuild=false" >> $GITHUB_OUTPUT
+          else
+            echo "Upstream changed — rebuild needed"
+            echo "Upstream: ${{ steps.upstream.outputs.digest }}"
+            echo "Ours:     ${{ steps.ours.outputs.digest }}"
+            echo "needs_rebuild=true" >> $GITHUB_OUTPUT
+          fi
+
+  rebuild:
+    needs: check
+    if: needs.check.outputs.needs_rebuild == 'true'
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
+      packages: write

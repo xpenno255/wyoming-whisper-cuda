@@ -1,0 +1,27 @@
+services:
+  faster-whisper:
+    image: ghcr.io/YOURNAME/wyoming-whisper-cuda:latest
+    container_name: faster-whisper
+    command: >
+      --model large-v3-turbo
+      --language en
+      --beam-size 1
+      --compute-type int8_float16
+      --device cuda
+      --uri tcp://0.0.0.0:10300
+      --data-dir /data
+      --download-dir /data
+    environment:
+      - TZ=Europe/London
+    volumes:
+      - ./data:/data
+    ports:
+      - "10300:10300"
+    restart: unless-stopped
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
