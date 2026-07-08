@@ -1,6 +1,8 @@
 # Build a CUDA-enabled wyoming-faster-whisper image
 # Based on NVIDIA's CUDA 12 runtime + cuDNN, then layer in wyoming-faster-whisper
-FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
+# CUDA 12.9 base: 12.4's cuBLAS has no Blackwell (sm_120) kernels and fails with
+# CUBLAS_STATUS_NOT_SUPPORTED on RTX PRO Blackwell cards
+FROM nvidia/cuda:12.9.1-cudnn-runtime-ubuntu22.04
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
@@ -17,9 +19,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install wyoming-faster-whisper from PyPI
-# This pulls in faster-whisper and ctranslate2 with CUDA support
+# This pulls in faster-whisper and ctranslate2 with CUDA support.
+# ctranslate2 >= 4.6 is required for Blackwell (compute capability 12.0) GPUs.
 RUN pip3 install --upgrade pip && \
-    pip3 install wyoming-faster-whisper
+    pip3 install wyoming-faster-whisper "ctranslate2>=4.6"
 
 # Data directory for model storage
 RUN mkdir -p /data
