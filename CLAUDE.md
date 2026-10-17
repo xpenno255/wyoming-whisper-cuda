@@ -8,7 +8,7 @@ This repository builds a **CUDA-enabled Docker image** for `wyoming-faster-whisp
 
 Key architectural decisions:
 
-- **Base image:** `nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04` — CUDA 12.x has the broadest AI library compatibility. Do not switch to `slim` or `alpine`; CUDA libraries require glibc and specific shared library locations.
+- **Base image:** `nvidia/cuda:12.9.1-cudnn-runtime-ubuntu22.04` (12.4 has no Blackwell sm_120 cuBLAS kernels) — CUDA 12.x has the broadest AI library compatibility. Do not switch to `slim` or `alpine`; CUDA libraries require glibc and specific shared library locations.
 - **Registry:** GHCR (`ghcr.io/<owner>/<repo>:latest`). Uses `GITHUB_TOKEN`, no rate limits for unauthenticated pulls.
 - **Tagging:** Only `:latest`. No semver, no multi-arch (amd64 only).
 - **Upstream tracking:** The `check-upstream.yml` workflow compares the digest of `rhasspy/wyoming-whisper:latest` against the `io.upstream.digest` label on our last-built image. When different, it calls `build.yml` via `workflow_call` (preferred over `repository_dispatch` — inherits permissions cleanly and shows as a single logical run).

@@ -19,10 +19,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install wyoming-faster-whisper from PyPI
-# This pulls in faster-whisper and ctranslate2 with CUDA support.
+# This pulls in faster-whisper and ctranslate2 with CUDA support. The [hass]
+# extra (wyoming-faster-whisper >= 3.6) enables --hass-token: it biases
+# transcription toward the entity, area and alias names exposed in Home Assistant.
 # ctranslate2 >= 4.6 is required for Blackwell (compute capability 12.0) GPUs.
 RUN pip3 install --upgrade pip && \
-    pip3 install wyoming-faster-whisper "ctranslate2>=4.6"
+    pip3 install "wyoming-faster-whisper[hass]" "ctranslate2>=4.6"
 
 # Data directory for model storage
 RUN mkdir -p /data
